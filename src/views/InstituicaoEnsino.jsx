@@ -1,12 +1,41 @@
-import { useState } from 'react';
-import { Table } from 'react-bootstrap';
-import instituicoes from '../datasets/ies_pb_2025.json';
+import { useEffect, useState } from 'react';
+import { OverlayTrigger, Table, Tooltip, Button } from 'react-bootstrap';
+import { FaTrash } from 'react-icons/fa';
 
-const rankingTop10 = () =>
-  [...instituicoes].sort((a, b) => b.qt_mat_bas - a.qt_mat_bas).slice(0, 10);
+const API_URL = 'http://localhost:5000/instituicoesensino';
 
 const InstituicaoEnsino = () => {
-  const [ranking] = useState(rankingTop10);
+  const [instituicoesEnsino, setInstituicoesEnsino] = useState([]);
+
+  useEffect(() => {
+    fetch(API_URL)
+      .then((response) => response.json())
+      .then((data) => setInstituicoesEnsino(data))
+      .catch((error) => console.log('Erro na requisição da API.', error));
+  }, []);
+
+  const ranking = [...instituicoesEnsino]
+    .sort((a, b) => b.qt_mat_bas - a.qt_mat_bas)
+    .slice(0, 10);
+
+  const removerHandleClick = (id) => {
+    if (!window.confirm('Deseja realmente remover esta Instituição de Ensino?')) {
+      return;
+    }
+
+    fetch(`${API_URL}/${id}`, { method: 'DELETE' })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Status ${response.status}`);
+        }
+        setInstituicoesEnsino((anteriores) =>
+          anteriores.filter((ie) => ie.id !== id)
+        );
+      })
+      .catch((error) => {
+        console.log('Erro ao remover a IE.', error);
+      });
+  };
 
   return (
     <>
@@ -18,15 +47,30 @@ const InstituicaoEnsino = () => {
             <th>Nome</th>
             <th>Município</th>
             <th>Matrículas (total)</th>
+            <th>Ações</th>
           </tr>
         </thead>
         <tbody>
-          {ranking.map((ie, i) => (
-            <tr key={ie.co_entidade}>
+          {ranking.map((instituicaoEnsino, i) => (
+            <tr key={instituicaoEnsino.id}>
               <td>{i + 1}</td>
-              <td>{ie.no_entidade}</td>
-              <td>{ie.no_municipio}</td>
-              <td>{ie.qt_mat_bas.toLocaleString('pt-BR')}</td>
+              <td>{instituicaoEnsino.no_entidade}</td>
+              <td>{instituicaoEnsino.no_municipio}</td>
+              <td>{instituicaoEnsino.qt_mat_bas.toLocaleString('pt-BR')}</td>
+              <td>
+                <OverlayTrigger
+                  placement="top"
+                  overlay={<Tooltip>Remover</Tooltip>}
+                >
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => removerHandleClick(instituicaoEnsino.id)}
+                  >
+                    <FaTrash />
+                  </Button>
+                </OverlayTrigger>
+              </td>
             </tr>
           ))}
         </tbody>
